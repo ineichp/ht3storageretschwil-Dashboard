@@ -85,6 +85,7 @@ flowchart TD
 5. Dashboard infers the dehumidifier state from the positive PlugS reading: above 200 W is ON and below 100 W is OFF.
 6. Humidity automation switches on above the configured maximum and switches off only at one percentage point below it.
 7. A high-humidity Android notification is emitted once per automation cycle and is re-armed at the automation stop threshold.
+8. If a later HT3 reading remains above the humidity maximum while automation is already active and PlugS power is still below `100 W`, a deduplicated Android device alert reports that the dehumidifier is not running.
 
 ### Costs
 

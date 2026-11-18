@@ -1,5 +1,10 @@
 # Storage Retschwil Changelog
 
+## 2026-11-18
+
+- Added a deduplicated Android alert when humidity remains above its maximum after automation has already started but PlugS power still confirms that the dehumidifier is not running.
+- Kept the first threshold-crossing measurement free of this failure alert so the dehumidifier has one full HT3 reporting interval to start.
+
 ## 2026-10-21
 
 - Added a one-percentage-point humidity hysteresis: automation starts above the configured maximum and stops at `maximum - 1 percentage point`.

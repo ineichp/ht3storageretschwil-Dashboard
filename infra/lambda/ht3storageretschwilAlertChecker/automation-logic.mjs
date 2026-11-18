@@ -13,6 +13,28 @@ export function getDehumidifierAutomationDecision({
   return { targetHumidity, stopHumidity, shouldRun };
 }
 
+export function getDehumidifierFailureAlert({
+  humidity,
+  targetHumidity,
+  isRunning,
+  automationActive
+}) {
+  if (
+    !Number.isFinite(humidity) ||
+    !Number.isFinite(targetHumidity) ||
+    humidity <= targetHumidity ||
+    automationActive !== true ||
+    isRunning !== false
+  ) {
+    return null;
+  }
+
+  return {
+    signature: "dehumidifier-not-running",
+    line: `Dehumidifier not running: ${humidity} % > ${targetHumidity} %`
+  };
+}
+
 export function getMeasurementAlertCycle({
   temperature,
   humidity,

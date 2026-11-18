@@ -9,6 +9,7 @@ import { LambdaClient, InvokeCommand } from "@aws-sdk/client-lambda";
 import { createSign } from "node:crypto";
 import {
   getDehumidifierAutomationDecision,
+  getDehumidifierFailureAlert,
   getMeasurementAlertCycle
 } from "./automation-logic.mjs";
 
@@ -160,6 +161,7 @@ async function controlDehumidifierByHumidity(humidity, thresholds) {
       stopHumidity,
       shouldRun,
       automationActive,
+      isRunning,
       plugWatts: positivePowerWatts(powerState.apower)
     };
   }
@@ -173,6 +175,7 @@ async function controlDehumidifierByHumidity(humidity, thresholds) {
       stopHumidity,
       shouldRun,
       automationActive,
+      isRunning,
       plugWatts: positivePowerWatts(powerState.apower)
     };
   }
@@ -190,6 +193,8 @@ async function controlDehumidifierByHumidity(humidity, thresholds) {
     stopHumidity,
     shouldRun,
     automationActive: shouldRun,
+    previousAutomationActive: automationActive,
+    isRunning,
     previousPlugWatts: positivePowerWatts(powerState.apower),
     commandStatus: command.status,
     commandMode: command.commandMode
@@ -351,7 +356,7 @@ function signaturesChanged(previous = [], current = []) {
   return previousText !== currentText;
 }
 
-async function collectDeviceStatusAlerts(event = {}) {
+async function collectDeviceStatusAlerts(event = {}, dehumidifierAutomation = {}) {
   const alerts = [];
   const ht3ExternalPower = boolOrNull(
     event.externalPowerPresent ??
@@ -397,15 +402,25 @@ async function collectDeviceStatusAlerts(event = {}) {
     console.error("Could not evaluate Dehumidifier status:", error);
   }
 
+  const dehumidifierFailure = getDehumidifierFailureAlert({
+    humidity: numberOrNull(dehumidifierAutomation.humidity),
+    targetHumidity: numberOrNull(dehumidifierAutomation.targetHumidity),
+    isRunning: dehumidifierAutomation.isRunning,
+    automationActive: dehumidifierAutomation.previousAutomationActive ?? dehumidifierAutomation.automationActive
+  });
+  if (dehumidifierFailure) {
+    alerts.push(dehumidifierFailure);
+  }
+
   return alerts;
 }
 
-async function sendDeviceStatusNotifications(event, thresholds) {
+async function sendDeviceStatusNotifications(event, thresholds, dehumidifierAutomation) {
   if (!thresholds.deviceNotificationsEnabled) {
     return { enabled: false, sent: false, alerts: [] };
   }
 
-  const alerts = await collectDeviceStatusAlerts(event);
+  const alerts = await collectDeviceStatusAlerts(event, dehumidifierAutomation);
   const signatures = alerts.map(alert => alert.signature).sort();
   const previous = await getDeviceNotificationState();
   const previousSignatures = Array.isArray(previous.activeSignatures) ? previous.activeSignatures : [];
@@ -463,7 +478,7 @@ export const handler = async (event) => {
 
   let deviceNotifications = null;
   try {
-    deviceNotifications = await sendDeviceStatusNotifications(event, thresholds);
+    deviceNotifications = await sendDeviceStatusNotifications(event, thresholds, dehumidifierAutomation);
     console.log("Device notifications:", JSON.stringify(deviceNotifications));
   } catch (error) {
     deviceNotifications = { error: error.message };
