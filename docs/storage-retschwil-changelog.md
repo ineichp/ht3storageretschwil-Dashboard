@@ -1,5 +1,10 @@
 # Storage Retschwil Changelog
 
+## 2026-11-22
+
+- Added a 60-second startup grace period before the Android app can report that humidity is above its maximum while the dehumidifier is not running.
+- Based the grace period on the persisted automation start time, without adding a timer service or another AWS resource.
+
 ## 2026-11-18
 
 - Added a deduplicated Android alert when humidity remains above its maximum after automation has already started but PlugS power still confirms that the dehumidifier is not running.

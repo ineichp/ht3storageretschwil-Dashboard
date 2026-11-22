@@ -46,37 +46,69 @@ test("keeps an automated run active until one percentage point below maximum", (
 });
 
 test("reports a dehumidifier failure only after automation was already active", () => {
+  const nowMs = Date.parse("2026-11-22T10:01:00.000Z");
   assert.equal(getDehumidifierFailureAlert({
     humidity: 61,
     targetHumidity: 60,
     isRunning: false,
-    automationActive: false
+    automationActive: false,
+    automationActiveSince: "2026-11-22T10:00:00.000Z",
+    nowMs
   }), null);
 
   assert.deepEqual(getDehumidifierFailureAlert({
     humidity: 61,
     targetHumidity: 60,
     isRunning: false,
-    automationActive: true
+    automationActive: true,
+    automationActiveSince: "2026-11-22T10:00:00.000Z",
+    nowMs
   }), {
     signature: "dehumidifier-not-running",
     line: "Dehumidifier not running: 61 % > 60 %"
   });
 });
 
+test("waits one minute before reporting that the dehumidifier is not running", () => {
+  const automationActiveSince = "2026-11-22T10:00:00.000Z";
+  assert.equal(getDehumidifierFailureAlert({
+    humidity: 61,
+    targetHumidity: 60,
+    isRunning: false,
+    automationActive: true,
+    automationActiveSince,
+    nowMs: Date.parse("2026-11-22T10:00:59.999Z")
+  }), null);
+
+  assert.notEqual(getDehumidifierFailureAlert({
+    humidity: 61,
+    targetHumidity: 60,
+    isRunning: false,
+    automationActive: true,
+    automationActiveSince,
+    nowMs: Date.parse("2026-11-22T10:01:00.000Z")
+  }), null);
+});
+
 test("does not report a dehumidifier failure while power confirms it is running", () => {
+  const automationActiveSince = "2026-11-22T10:00:00.000Z";
+  const nowMs = Date.parse("2026-11-22T10:01:00.000Z");
   assert.equal(getDehumidifierFailureAlert({
     humidity: 61,
     targetHumidity: 60,
     isRunning: true,
-    automationActive: true
+    automationActive: true,
+    automationActiveSince,
+    nowMs
   }), null);
 
   assert.equal(getDehumidifierFailureAlert({
     humidity: 60,
     targetHumidity: 60,
     isRunning: false,
-    automationActive: true
+    automationActive: true,
+    automationActiveSince,
+    nowMs
   }), null);
 });
 

@@ -28,6 +28,7 @@ const POWER_IOT_FUNCTION_NAME = process.env.POWER_IOT_FUNCTION_NAME || "storager
 const DEHUMIDIFIER_ON_WATTS = Number(process.env.DEHUMIDIFIER_ON_WATTS || 200);
 const DEHUMIDIFIER_OFF_WATTS = Number(process.env.DEHUMIDIFIER_OFF_WATTS || 100);
 const DEHUMIDIFIER_HYSTERESIS_PERCENT = Number(process.env.DEHUMIDIFIER_HYSTERESIS_PERCENT || 1);
+const DEHUMIDIFIER_FAILURE_GRACE_MS = Number(process.env.DEHUMIDIFIER_FAILURE_GRACE_SECONDS || 60) * 1000;
 
 let firebaseCredentialCache = null;
 let firebaseAccessTokenCache = null;
@@ -161,6 +162,7 @@ async function controlDehumidifierByHumidity(humidity, thresholds) {
       stopHumidity,
       shouldRun,
       automationActive,
+      automationActiveSince: dehumidifierState.automationActiveSince || null,
       isRunning,
       plugWatts: positivePowerWatts(powerState.apower)
     };
@@ -175,6 +177,7 @@ async function controlDehumidifierByHumidity(humidity, thresholds) {
       stopHumidity,
       shouldRun,
       automationActive,
+      automationActiveSince: dehumidifierState.automationActiveSince || null,
       isRunning,
       plugWatts: positivePowerWatts(powerState.apower)
     };
@@ -194,6 +197,8 @@ async function controlDehumidifierByHumidity(humidity, thresholds) {
     shouldRun,
     automationActive: shouldRun,
     previousAutomationActive: automationActive,
+    automationActiveSince: command.automationActiveSince || null,
+    previousAutomationActiveSince: dehumidifierState.automationActiveSince || null,
     isRunning,
     previousPlugWatts: positivePowerWatts(powerState.apower),
     commandStatus: command.status,
@@ -406,7 +411,9 @@ async function collectDeviceStatusAlerts(event = {}, dehumidifierAutomation = {}
     humidity: numberOrNull(dehumidifierAutomation.humidity),
     targetHumidity: numberOrNull(dehumidifierAutomation.targetHumidity),
     isRunning: dehumidifierAutomation.isRunning,
-    automationActive: dehumidifierAutomation.previousAutomationActive ?? dehumidifierAutomation.automationActive
+    automationActive: dehumidifierAutomation.previousAutomationActive ?? dehumidifierAutomation.automationActive,
+    automationActiveSince: dehumidifierAutomation.previousAutomationActiveSince ?? dehumidifierAutomation.automationActiveSince,
+    graceMs: DEHUMIDIFIER_FAILURE_GRACE_MS
   });
   if (dehumidifierFailure) {
     alerts.push(dehumidifierFailure);

@@ -17,14 +17,20 @@ export function getDehumidifierFailureAlert({
   humidity,
   targetHumidity,
   isRunning,
-  automationActive
+  automationActive,
+  automationActiveSince,
+  nowMs = Date.now(),
+  graceMs = 60_000
 }) {
+  const automationStartedAt = Date.parse(automationActiveSince || "");
   if (
     !Number.isFinite(humidity) ||
     !Number.isFinite(targetHumidity) ||
     humidity <= targetHumidity ||
     automationActive !== true ||
-    isRunning !== false
+    isRunning !== false ||
+    !Number.isFinite(automationStartedAt) ||
+    nowMs - automationStartedAt < graceMs
   ) {
     return null;
   }

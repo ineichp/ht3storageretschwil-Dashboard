@@ -152,7 +152,7 @@ Current dashboard logic:
 - Humidity automation starts when the HT3 reading exceeds the configured maximum humidity.
 - Once started by automation, the dehumidifier remains active until humidity reaches `maximum - 1 percentage point` or lower.
 - The Android high-humidity notification is sent once when a new automation cycle starts. It is re-armed only after humidity reaches the same `maximum - 1 percentage point` stop threshold.
-- A separate Android device alert is sent once if a later HT3 reading is still above the maximum, automation was already active, and PlugS power remains below `100 W`. The alert resets after the failure condition clears.
+- A separate Android device alert is sent once if humidity remains above the maximum after a 60-second startup grace period, automation is active, and PlugS power remains below `100 W`. The alert resets after the failure condition clears.
 
 ## Audit Costs
 
