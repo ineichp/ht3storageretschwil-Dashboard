@@ -156,6 +156,7 @@
                 <strong id="powerIotStatus" class="visually-hidden">Loading</strong>
               </div>
             </div>
+            <div id="powerControlError" class="error" role="alert"></div>
 
             <div class="control-switch-card control-device-row" aria-label="Dehumidifier switch status">
               <span class="control-device-label">
@@ -180,6 +181,7 @@
                 <strong id="dehumidifierStatus" class="visually-hidden">Loading</strong>
               </div>
             </div>
+            <div id="dehumidifierControlError" class="error" role="alert"></div>
 
             <div class="notification-row">
               <span>Surveillance Notifications</span>
@@ -442,7 +444,7 @@
   </div>
 
   <script src="auth.js?v=20260713-1"></script>
-  <script src="app.js?v=20261021-1"></script>
+  <script src="app.js?v=20261222-1"></script>
   <script>
     if ("serviceWorker" in navigator && location.protocol === "https:") {
       window.addEventListener("load", () => {

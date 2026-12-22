@@ -525,12 +525,12 @@ async function handleIotEvent(event) {
 }
 
 async function publishSwitchCommand(on, target = DEVICE_TARGETS.power, options = {}) {
-  let cloudCommandSent = false;
-
-  if (hasShellyCloudConfig(target)) {
-    await setShellyCloudOutput(on, target);
-    cloudCommandSent = true;
+  if (!hasShellyCloudConfig(target)) {
+    throw new Error("Shelly Cloud control is not configured for this device.");
   }
+
+  await setShellyCloudOutput(on, target);
+  const cloudCommandSent = true;
 
   const currentState = await getStoredPowerState(target);
   const output = target.controlMode === "toggle" ? currentState.output : on;
