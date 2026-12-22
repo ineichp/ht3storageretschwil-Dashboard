@@ -381,6 +381,7 @@ function formatPowerWatts(value) {
 }
 
 function positivePowerWatts(value) {
+  if (value === null || value === undefined || value === "") return null;
   const n = Number(value);
   return Number.isFinite(n) ? Math.abs(n) : null;
 }
@@ -484,7 +485,30 @@ async function loadPowerDevicesState() {
   }
 }
 
+function showControlError(id, message = "") {
+  const error = document.getElementById(id);
+  if (!error) return;
+  error.textContent = message;
+  error.style.display = message ? "block" : "none";
+}
+
+async function readControlCommand(response) {
+  if (!response.ok) {
+    const payload = await response.json().catch(() => ({}));
+    const detail = payload.message === "Shelly Cloud control is not configured for this device."
+      ? " Shelly Cloud control is not configured."
+      : "";
+    throw new Error(`Control request failed (HTTP ${response.status}).${detail}`);
+  }
+  const state = await response.json();
+  if (state.cloudCommandSent !== true) {
+    throw new Error("The server did not confirm sending the command to Shelly Cloud.");
+  }
+  return state;
+}
+
 async function setPowerIotOutput(on) {
+  showControlError("powerControlError");
   setPowerIotStatus(on, { pending: true });
   if (!on) powerIotAutoOnAt = Date.now() + POWER_IOT_AUTO_ON_SECONDS * 1000;
 
@@ -497,10 +521,10 @@ async function setPowerIotOutput(on) {
       body: JSON.stringify({ on })
     });
 
-    if (!response.ok) throw new Error(`Power IoT API returned HTTP ${response.status}`);
-    renderPowerIotState(await response.json());
+    renderPowerIotState(await readControlCommand(response));
   } catch (error) {
     console.error(error);
+    showControlError("powerControlError", error.message || "Power IoT command failed.");
     renderPowerIotState(latestPowerIotState);
   }
 }
@@ -555,6 +579,7 @@ function renderDehumidifierState(state = {}) {
 }
 
 async function setDehumidifierOutput(on) {
+  showControlError("dehumidifierControlError");
   dehumidifierTransition = {
     target: on,
     startedAt: Date.now()
@@ -570,11 +595,11 @@ async function setDehumidifierOutput(on) {
       body: JSON.stringify({ device: DEHUMIDIFIER_DEVICE_ID, on })
     });
 
-    if (!response.ok) throw new Error(`Dehumidifier API returned HTTP ${response.status}`);
-    latestDehumidifierState = await response.json();
+    latestDehumidifierState = await readControlCommand(response);
     await waitForDehumidifierPowerState(on);
   } catch (error) {
     console.error(error);
+    showControlError("dehumidifierControlError", error.message || "Dehumidifier command failed.");
     dehumidifierTransition = null;
     renderDehumidifierState(latestDehumidifierState);
   }
@@ -596,6 +621,7 @@ async function waitForDehumidifierPowerState(target) {
 
   dehumidifierTransition = null;
   renderDehumidifierState(latestDehumidifierState);
+  showControlError("dehumidifierControlError", "Command sent, but the requested running state could not be confirmed. Check the device before trying again.");
 }
 
 function bindDehumidifierControl() {

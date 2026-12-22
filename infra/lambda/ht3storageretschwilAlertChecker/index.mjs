@@ -96,6 +96,9 @@ async function invokePowerIot(payload) {
   const apiResponse = text ? JSON.parse(text) : {};
   const body = apiResponse.body ? JSON.parse(apiResponse.body) : apiResponse;
 
+  if (response.FunctionError) {
+    throw new Error("Power IoT Lambda invocation failed.");
+  }
   if (apiResponse.statusCode && apiResponse.statusCode >= 400) {
     throw new Error(body.message || body.error || `Power IoT returned HTTP ${apiResponse.statusCode}`);
   }
@@ -120,6 +123,7 @@ function boolOrNull(value) {
 }
 
 function positivePowerWatts(value) {
+  if (value === null || value === undefined || value === "") return null;
   const n = Number(value);
   return Number.isFinite(n) ? Math.abs(n) : null;
 }
