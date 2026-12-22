@@ -26,9 +26,10 @@ test("the dashboard rejects an unsuccessful command acknowledgement", async () =
   assert.equal(state.cloudCommandSent, true);
 });
 
-async function powerHandler(env, respond) {
+async function powerHandler(env, respond, method = "PUT") {
   let cloudCalls = 0;
   let writes = 0;
+  const writeItems = [];
   class Command {
     constructor(input) { this.input = input; }
   }
@@ -48,8 +49,11 @@ async function powerHandler(env, respond) {
       DynamoDBDocumentClient: {
         from() {
           return { send: async command => {
-            if (command instanceof PutCommand) writes++;
-            return command instanceof GetCommand ? { Item: { output: false } } : {};
+            if (command instanceof PutCommand) {
+              writes++;
+              writeItems.push(command.input);
+            }
+            return command instanceof GetCommand ? { Item: { output: false, apower: 7.2, updatedAt: "2026-12-20T13:23:17.447Z", cloudConnected: true } } : {};
           } };
         }
       }
@@ -64,10 +68,11 @@ async function powerHandler(env, respond) {
   });
   await module.evaluate();
   const response = await module.namespace.handler({
-    requestContext: { http: { method: "PUT" } },
-    body: JSON.stringify({ device: "dehumidifier", on: true })
+    requestContext: { http: { method } },
+    queryStringParameters: { device: "all" },
+    body: method === "PUT" ? JSON.stringify({ device: "dehumidifier", on: true }) : undefined
   });
-  return { response, cloudCalls, writes };
+  return { response, cloudCalls, writes, writeItems };
 }
 
 test("missing Shelly credentials cannot falsely accept a control command", async () => {
@@ -87,4 +92,30 @@ test("successful cloud acknowledgement returns 202 and records the command", asy
   assert.equal(JSON.parse(result.response.body).cloudCommandSent, true);
   assert.equal(result.cloudCalls, 1);
   assert.equal(result.writes, 1);
+});
+
+test("stale dashboard power status cannot be interpreted as a running state", () => {
+  const context = dashboardContext();
+  assert.equal(vm.runInContext("isCurrentCloudState({updatedAt: '2026-12-20T13:00:00Z', cloudConnected: true})", context), false);
+  assert.equal(vm.runInContext("isCurrentCloudState({updatedAt: new Date().toISOString(), statusStale: true})", context), false);
+  assert.equal(vm.runInContext("isCurrentCloudState({updatedAt: new Date().toISOString(), cloudConnected: true})", context), true);
+});
+
+test("cloud authorization failure returns stale status and expires only the refresh lock", async () => {
+  const result = await powerHandler({
+    SHELLY_CLOUD_SERVER: "https://shelly.invalid",
+    SHELLY_CLOUD_AUTH_KEY: "test-only",
+    SHELLY_CLOUD_DEVICE_ID: "test-plug"
+  }, () => ({ ok: false, status: 401, json: async () => ({errors: {code: "UNAUTHORIZED"}}) }), "GET");
+  assert.equal(result.response.statusCode, 200);
+  const data = JSON.parse(result.response.body);
+  assert.equal(data.power.statusStale, true);
+  assert.equal(data.power.cloudConnected, false);
+  assert.match(data.power.statusError, /authorization failed/);
+  assert.equal(data.dehumidifier.statusStale, true);
+  assert.equal(result.writes, 2);
+  const release = result.writeItems[1];
+  assert.equal(release.Item.configKey, "shellyCloudStatusRefreshLock");
+  assert.equal(release.Item.lockUntilEpochMs, 0);
+  assert.equal(release.ConditionExpression, "ownerToken = :ownerToken");
 });

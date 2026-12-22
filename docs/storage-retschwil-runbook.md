@@ -329,3 +329,20 @@ Local Google Play Publisher API key:
 ```
 
 Keep this file outside Git. It replaces ad-hoc references to files in the Windows Downloads folder.
+
+### Shelly Cloud authorization failure (HTTP 401)
+
+A failed Shelly Cloud API request can affect both manual controls and humidity automation.
+Check the assigned server and Authorization Cloud Key in Shelly Smart Control under User settings.
+Cloud credentials can change after a Shelly account password change, and the assigned cloud server can also change.
+
+Update only the existing `SHELLY_CLOUD_AUTH_KEY` and, if needed, `SHELLY_CLOUD_SERVER` environment variables in
+`storageretschwilPowerIoT`, `storageretschwilFloodWebhook`, and `storageretschwilAnnualCostReport`.
+Preserve all other environment variables; never store credentials in Git or logs.
+
+Verify a fresh `GET /power-iot?device=all` response before operating the toggle-controlled dehumidifier.
+DynamoDB fallback data may be stale; a historical wattage is not evidence of the current running state.
+A failed cloud refresh should mark the status stale and must not trigger a blind toggle.
+
+The status refresh lock is acquired and released with conditional DynamoDB PutItem operations.
+Release sets the lock expiry to zero only when the lock's owner token matches, so DeleteItem is not required.

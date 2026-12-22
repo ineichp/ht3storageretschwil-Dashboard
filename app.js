@@ -317,7 +317,7 @@ function setPowerIotStatus(isOn, options = {}) {
 function updatePowerIotCountdown() {
   const isOn = latestPowerIotState.output === true || latestPowerIotState.status === "on";
   const isOff = latestPowerIotState.output === false || latestPowerIotState.status === "off";
-  const online = latestPowerIotState.cloudConnected !== false;
+  const online = isCurrentCloudState(latestPowerIotState);
   const remainingSeconds = powerIotAutoOnAt
     ? Math.max(0, Math.ceil((powerIotAutoOnAt - Date.now()) / 1000))
     : 0;
@@ -390,7 +390,14 @@ function delay(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
+function isCurrentCloudState(state) {
+  const timestamp = Date.parse(state?.updatedAt || "");
+  return state?.statusStale !== true && state?.cloudConnected !== false &&
+    Number.isFinite(timestamp) && Date.now() - timestamp <= 60_000;
+}
+
 function getDehumidifierPowerState() {
+  if (!isCurrentCloudState(latestPowerIotState)) return null;
   const plugWatts = positivePowerWatts(latestPowerIotState.apower);
   if (plugWatts === null) return null;
   if (plugWatts > DEHUMIDIFIER_ON_WATTS) return true;
@@ -551,7 +558,7 @@ function renderDehumidifierState(state = {}) {
   }
 
   setDehumidifierStatus(powerState, {
-    online: state.cloudConnected !== false,
+    online: isCurrentCloudState(state) && isCurrentCloudState(latestPowerIotState),
     pending: Boolean(transitionActive),
     pendingLabel: transitionActive ? (transition.target ? "WAIT ON" : "WAIT OFF") : null
   });
