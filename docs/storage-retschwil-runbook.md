@@ -177,9 +177,15 @@ aws logs tail /aws/lambda/storageretschwilAuditCosts --profile codex-terraform -
 
 ### AWS attribution
 
-Dashboard and annual report use `UnblendedCost` for the project account specified in AWS Login, restricted to exact, case-sensitive `Project` values `Storage-Retschwil` and `Storage Retschwil`. The second value supports historical data. No service list or fallback adds shared or untagged costs. Historical totals can therefore be incomplete before cost allocation tags were active.
+Dashboard and annual report use `UnblendedCost` for the project account specified in AWS Login, restricted to exact, case-sensitive `Project` values `Storage-Retschwil` and `Storage Retschwil`. The second value supports historical data. The supplementary query accepts only Frankfurt usage with an absent `Project` tag. Costs tagged to any other project are never added.
 
-The two function archives each contain `index.mjs` and the same `project-costs.mjs`. Deploy both when changing the filter. Change the scope version in the shared module and the dashboard guard when attribution changes. The daily cache key is `auditCostsDailyCache#storage-retschwil-project-v1#<yyyy-mm-dd>`. Cached and browser responses must match the scope version.
+- Camera analysis uses `StartLabelDetection` with `EUC1-MinsOfArchVideoProcessed` from 2026-05-02. The 2026-12-22 review matched the available CloudTrail starts to the camera bucket and checked earlier days against the camera functions' CloudWatch counts. Cost Explorer does not expose the source bucket in this line. Recheck attribution before another workflow uses the same operation in this region and account.
+- HT3 uses the Frankfurt IoT rule, its DynamoDB and Lambda actions, MQTT device messages and TLS connection minutes from 2026-04-26. Management operations and HTTP traffic are excluded.
+- From 2026-09-12 through 2026-11-02, two IoT rules shared billing. CloudWatch confirmed that the HT3 rule's Lambda count matched the billed DynamoDB v2 action count. HT3 rule matches equal that count plus BillingAction on active HT3 days. Apply these proportions to the billed Lambda and rule charges. Exclude shared MQTT usage. After the overlap, withhold IoT usage for days when rule, action and retained message counts no longer agree. Check `sensorDaysWithheld` and compare daily TopicMatch and Success by RuleName before changing the policy.
+
+Check totals against the tagged query plus this separate usage allocation. Neither service is added a second time when explicitly tagged.
+
+The two function archives each contain `index.mjs` and the same `project-costs.mjs`. Deploy both when changing the filter. Change the scope version in the shared module and the dashboard guard when attribution changes. The daily cache key is `auditCostsDailyCache#storage-retschwil-project-v2#<yyyy-mm-dd>`. Cached and browser responses must match the scope version.
 
 To verify a change, compare daily and monthly costs with Cost Explorer using the same filters. Invoke the report with `{"previewOnly":true,"year":2026}` for an AWS-only preview. This path skips both the energy baseline update and email delivery. Use an appropriate year for the comparison.
 

@@ -22,7 +22,7 @@
   </script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="qrcode-generator.js?v=20260622-4"></script>
-  <link rel="stylesheet" href="styles.css?v=20261021-1" />
+  <link rel="stylesheet" href="styles.css?v=20261222-4" />
   <link rel="stylesheet" href="auth.css?v=20260713-1" />
 </head>
 
@@ -363,7 +363,7 @@
             <div class="audit-cost-group">
               <div class="audit-subsection-title">
                 <h3>AWS · Storage Retschwil</h3>
-                <span>Tagged only</span>
+                <span>Project usage</span>
               </div>
               <div class="audit-cost-row">
                 <article class="card metric audit-cost-card">
@@ -390,6 +390,16 @@
                   <div id="auditTopServiceMeta" class="trend">Projected Storage Retschwil month</div>
                 </article>
               </div>
+              <details id="awsCostDetails" class="aws-cost-details" hidden>
+                <summary>Costs by service <span id="awsUsageSummary"></span></summary>
+                <div class="aws-cost-scroll">
+                  <table aria-label="Storage Retschwil AWS costs by service">
+                    <thead><tr><th scope="col">Service</th><th scope="col">This month</th><th scope="col">Month estimate</th><th scope="col">Year to date</th></tr></thead>
+                    <tbody id="awsServiceRows"></tbody>
+                  </table>
+                </div>
+                <p class="trend" id="awsScopeNote"></p>
+              </details>
             </div>
 
             <div class="audit-cost-group">
@@ -445,7 +455,7 @@
   </div>
 
   <script src="auth.js?v=20260713-1"></script>
-  <script src="app.js?v=20261222-3"></script>
+  <script src="app.js?v=20261222-4"></script>
   <script>
     if ("serviceWorker" in navigator && location.protocol === "https:") {
       window.addEventListener("load", () => {

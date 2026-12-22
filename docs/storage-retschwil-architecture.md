@@ -91,7 +91,7 @@ flowchart TD
 ### Costs
 
 1. Dashboard calls the Audit Costs API.
-2. Both cost functions query the project account using the exact `Project` tag values `Storage-Retschwil` and `Storage Retschwil`. All services follow the same filter. Untagged charges are excluded.
+2. Both cost functions query the project account using the exact `Project` tag values `Storage-Retschwil` and `Storage Retschwil`. A separate query assigns eligible Frankfurt camera and HT3 usage only when the Project tag is absent. See the runbook for attribution limits.
 3. The dashboard combines project AWS costs in CHF with energy costs from the power API. The monthly projection includes the largest projected service amount.
 4. The January 1 report uses the same project filter and lists AWS and energy costs separately.
 

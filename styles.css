@@ -1526,6 +1526,34 @@ button:disabled {
   min-width: 0;
 }
 
+.aws-cost-details {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  color: var(--text);
+  background: var(--surface-raised);
+  font-size: 13px;
+}
+.aws-cost-details summary { cursor: pointer; font-weight: 800; }
+.aws-cost-details summary span { margin-left: 14px; color: var(--muted); font-weight: 600; }
+.aws-cost-scroll { overflow-x: auto; }
+.aws-cost-details table { border-collapse: collapse; width: 100%; margin-top: 10px; }
+.aws-cost-details th, .aws-cost-details td {
+  padding: 9px 6px;
+  text-align: right;
+  border-bottom: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+}
+.aws-cost-details th:first-child { text-align: left; }
+.aws-cost-details thead th { font-size: 11px; color: var(--muted); }
+.aws-cost-details td { white-space: nowrap; }
+.aws-cost-details .trend { margin-bottom: 0; }
+@media (max-width: 720px) {
+  .aws-cost-details summary span { display: block; margin: 6px 0 0; font-size: 12px; }
+  .aws-cost-details table { font-size: 12px; }
+  .aws-cost-details th, .aws-cost-details td { padding: 7px 3px; }
+}
 .audit-cost-row {
   grid-column: span 12;
   display: grid;

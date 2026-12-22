@@ -2,6 +2,8 @@
 
 ## 2026-12-22
 
+- Added Frankfurt Rekognition video analysis and HT3 usage to project costs, including overlap handling for shared IoT days. Show the month-to-date amount, monthly projection and year-to-date amount by service.
+
 - Restricted AWS totals, daily averages, monthly estimates and annual reporting to the project account and exact Project tags. Unassigned charges are excluded.
 - Versioned the daily cost cache and dashboard assets. The monthly total now shows the leading service's estimated share underneath.
 - Added an AWS-only preview for the annual report that leaves energy readings and email delivery untouched.

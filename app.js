@@ -658,8 +658,45 @@ function formatDateShort(value) {
   });
 }
 
+function awsServiceName(name) {
+  return ({
+    "Amazon Elastic Compute Cloud - Compute": "EC2 compute",
+    "Amazon Virtual Private Cloud": "VPC",
+    "Amazon Simple Storage Service": "S3",
+    "AmazonCloudWatch": "CloudWatch",
+    "Amazon Rekognition": "Rekognition"
+  })[name] || name;
+}
+
+function renderAwsServices(data) {
+  const details = document.getElementById("awsCostDetails");
+  const body = document.getElementById("awsServiceRows");
+  if (!details || !body) return;
+  body.replaceChildren();
+  details.hidden = !data?.services?.length;
+  if (details.hidden) return;
+  const money = n => formatMoney(n, data.currency);
+  const summary = data.services
+    .filter(item => ["Amazon Rekognition", "AWS IoT"].includes(item.name))
+    .map(item => awsServiceName(item.name) + " " + money(item.monthToDate));
+  setText("awsUsageSummary", summary.length ? "This month · " + summary.join(" · ") : "");
+  for (const item of data.services) {
+    const row = body.insertRow();
+    const label = document.createElement("th");
+    label.scope = "row";
+    label.textContent = awsServiceName(item.name);
+    row.append(label);
+    for (const field of ["monthToDate", "monthEstimate", "yearToDate"]) {
+      row.insertCell().textContent = money(item[field]);
+    }
+  }
+  const warning = data.sensorDaysWithheld
+    ? " IoT usage could not be assigned on " + data.sensorDaysWithheld + " day(s) this year." : "";
+  setText("awsScopeNote", data.scope.note + warning);
+}
+
 function renderAuditCosts(data = {}) {
-  if (data.scope?.type !== "storage-retschwil-project-v1") {
+  if (data.scope?.type !== "storage-retschwil-project-v2") {
     renderAuditCostsError("Project costs unavailable");
     return;
   }
@@ -677,21 +714,18 @@ function renderAuditCosts(data = {}) {
   setText("auditMonthCostMeta", data.updatedAt ? `Updated: ${formatDateTime(data.updatedAt)}` : "Loaded");
   setText("auditDailyCostMeta", "Current month average");
   setText("auditLastDayMeta", lastDay.date ? `${formatDateShort(lastDay.date)}${lastDay.estimated ? " · estimated" : ""}` : "No daily cost data");
-  const names = {
-    "Amazon Elastic Compute Cloud - Compute": "EC2 compute",
-    "Amazon Virtual Private Cloud": "VPC",
-    "Amazon Simple Storage Service": "S3"
-  };
-  const service = names[topService.name] || topService.name;
+  const service = awsServiceName(topService.name);
   const breakdown = service && topService.monthEstimate > 0
     ? `Includes ${formatMoney(topService.monthEstimate, currency)} for ${service}`
-    : "Tagged AWS costs only";
+    : "Storage Retschwil";
   setText("auditTopServiceMeta", breakdown);
+  renderAwsServices(data);
   renderEnergyYearList();
 }
 
 function renderAuditCostsError(message) {
   latestAuditCosts = {};
+  renderAwsServices(null);
   setText("auditMonthCost", "—");
   setText("auditDailyCost", "—");
   setText("auditLastDayCost", "—");
