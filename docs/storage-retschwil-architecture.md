@@ -46,6 +46,7 @@ flowchart TD
 
     CostsApi --> CostExplorer["AWS Cost Explorer"]
     AnnualReport["EventBridge: Annual Cost Report"] --> AnnualCostLambda["Lambda: storageretschwilAnnualCostReport"]
+    AnnualCostLambda --> CostExplorer
     AnnualCostLambda --> Email["Email Report"]
     AndroidApp["Google Play App: one.ortus.storageretschwil"] --> Amplify
 ```
@@ -90,9 +91,9 @@ flowchart TD
 ### Costs
 
 1. Dashboard calls the Audit Costs API.
-2. Lambda reads AWS Cost Explorer with a Storage Retschwil service-scope filter.
-3. Lambda combines scoped AWS cost data with energy cost estimates.
-4. Annual report Lambda sends a yearly email on January 1.
+2. Both cost functions query the project account using the exact `Project` tag values `Storage-Retschwil` and `Storage Retschwil`. All services follow the same filter. Untagged charges are excluded.
+3. The dashboard combines project AWS costs in CHF with energy costs from the power API. The monthly projection includes the largest projected service amount.
+4. The January 1 report uses the same project filter and lists AWS and energy costs separately.
 
 ## Boundaries
 

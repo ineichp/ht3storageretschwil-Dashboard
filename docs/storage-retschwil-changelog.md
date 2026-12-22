@@ -1,5 +1,11 @@
 # Storage Retschwil Changelog
 
+## 2026-12-22
+
+- Restricted AWS totals, daily averages, monthly estimates and annual reporting to the project account and exact Project tags. Unassigned charges are excluded.
+- Versioned the daily cost cache and dashboard assets. The monthly total now shows the leading service's estimated share underneath.
+- Added an AWS-only preview for the annual report that leaves energy readings and email delivery untouched.
+
 ## 2026-11-22
 
 - Added a 60-second startup grace period before the Android app can report that humidity is above its maximum while the dehumidifier is not running.

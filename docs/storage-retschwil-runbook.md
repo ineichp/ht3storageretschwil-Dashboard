@@ -175,70 +175,18 @@ Check logs:
 aws logs tail /aws/lambda/storageretschwilAuditCosts --profile codex-terraform --region eu-central-1 --since 1h
 ```
 
-Cost scope:
+### AWS attribution
 
-```text
-Only known Storage Retschwil AWS services are shown.
-```
+Dashboard and annual report use `UnblendedCost` for the project account specified in AWS Login, restricted to exact, case-sensitive `Project` values `Storage-Retschwil` and `Storage Retschwil`. The second value supports historical data. No service list or fallback adds shared or untagged costs. Historical totals can therefore be incomplete before cost allocation tags were active.
 
-Cost Explorer service filter:
+The two function archives each contain `index.mjs` and the same `project-costs.mjs`. Deploy both when changing the filter. Change the scope version in the shared module and the dashboard guard when attribution changes. The daily cache key is `auditCostsDailyCache#storage-retschwil-project-v1#<yyyy-mm-dd>`. Cached and browser responses must match the scope version.
 
-```text
-AWS Amplify
-AWS Cost Explorer
-AWS IoT
-AWS Lambda
-AWS Secrets Manager
-Amazon API Gateway
-Amazon Cognito
-Amazon DynamoDB
-Amazon Elastic Compute Cloud - Compute
-Amazon Rekognition
-Amazon Simple Notification Service
-Amazon Simple Storage Service
-Amazon Virtual Private Cloud
-AmazonCloudWatch
-CloudWatch Events
-EC2 - Other
-```
-
-Cost allocation tags remain documented, but are not sufficient for the dashboard total because AWS Cost Explorer and some shared charges are not reliably available through resource tags.
-
-Resource tags were rechecked on `2026-07-16`. Missing standard tags were added to:
-
-```text
-EC2 root volume: vol-01cbc52c919ad7eef
-EC2 primary network interface: eni-0b0545ae4a13cd5d9
-EC2 security group: sg-093880d024847eeae
-Elastic IP: eipalloc-078e5c839c505ac80
-API Gateway default stage: onbcgvleu4/$default
-CloudWatch log groups with missing Owner/ManagedBy/Name/Description tags
-```
-
-IoT `thing` and IoT certificate tagging was attempted, but AWS returned `Invalid resource type`; the IoT rule is tagged and IoT usage is included by service scope.
-
-The daily cache key includes the service-scoped version:
-
-```text
-auditCostsDailyCache#storage-retschwil-services-v3#<yyyy-mm-dd>
-```
+To verify a change, compare daily and monthly costs with Cost Explorer using the same filters. Invoke the report with `{"previewOnly":true,"year":2026}` for an AWS-only preview. This path skips both the energy baseline update and email delivery. Use an appropriate year for the comparison.
 
 `lastDay` prefers the latest completed/billable Cost Explorer day. The current UTC day can be returned by AWS as `Estimated` before usage has been rated, so it is intentionally skipped when it would show as an empty `CHF 0.00` current-day estimate.
 
-After the `lastDay` correction on `2026-07-18`, the dashboard returned:
+The fourth AWS card shows the projected total for the month. The caption gives the largest service's share of that amount. Both projections use the current UTC day number and the number of days in the month.
 
-```text
-Month to date: CHF 15.84
-Last day: 2026-07-17 / CHF 0.19 / estimated
-Top service: AWS Cost Explorer / CHF 9.38
-Top service month estimate: CHF 16.16
-```
-
-The dashboard displays the fourth AWS cost card as a full Storage Retschwil month projection:
-
-```text
-monthEstimate = monthToDate / elapsedDays * daysInMonth
-```
 
 ## Android Push Notifications
 

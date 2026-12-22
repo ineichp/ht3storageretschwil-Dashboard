@@ -437,15 +437,17 @@ function renderEnergyYearList() {
       const energy = energyByYear.get(year) || {};
       const aws = awsByYear.get(year) || {};
       const energyCost = Number(energy.costChf || 0);
-      const awsCost = Number(aws.amount || 0);
-      const total = awsCost + energyCost;
+      const currency = aws.currency || latestAuditCosts.currency;
+      const hasAws = Number.isFinite(aws.amount) && Boolean(currency);
+      const hasEnergy = Number.isFinite(energy.costChf);
+      const canSum = hasAws && hasEnergy && currency === "CHF";
 
       return `
     <div class="energy-year-row">
       <span>Costs ${year}</span>
-      <strong>${formatMoney(awsCost, aws.currency || latestAuditCosts.currency || "USD")}</strong>
-      <strong>${formatChf(energyCost)}</strong>
-      <strong>${formatMoney(total, aws.currency || latestAuditCosts.currency || "USD")}</strong>
+      <strong>${hasAws ? formatMoney(aws.amount, currency) : "—"}</strong>
+      <strong>${hasEnergy ? formatChf(energyCost) : "—"}</strong>
+      <strong>${canSum ? formatChf(aws.amount + energyCost) : "—"}</strong>
     </div>
       `;
     }).join("")}
@@ -657,6 +659,10 @@ function formatDateShort(value) {
 }
 
 function renderAuditCosts(data = {}) {
+  if (data.scope?.type !== "storage-retschwil-project-v1") {
+    renderAuditCostsError("Project costs unavailable");
+    return;
+  }
   latestAuditCosts = data;
   const currency = data.currency || "USD";
   const lastDay = data.lastDay || {};
@@ -671,7 +677,16 @@ function renderAuditCosts(data = {}) {
   setText("auditMonthCostMeta", data.updatedAt ? `Updated: ${formatDateTime(data.updatedAt)}` : "Loaded");
   setText("auditDailyCostMeta", "Current month average");
   setText("auditLastDayMeta", lastDay.date ? `${formatDateShort(lastDay.date)}${lastDay.estimated ? " · estimated" : ""}` : "No daily cost data");
-  setText("auditTopServiceMeta", topService.name ? `Top driver: ${topService.name}` : "Estimated month");
+  const names = {
+    "Amazon Elastic Compute Cloud - Compute": "EC2 compute",
+    "Amazon Virtual Private Cloud": "VPC",
+    "Amazon Simple Storage Service": "S3"
+  };
+  const service = names[topService.name] || topService.name;
+  const breakdown = service && topService.monthEstimate > 0
+    ? `Includes ${formatMoney(topService.monthEstimate, currency)} for ${service}`
+    : "Tagged AWS costs only";
+  setText("auditTopServiceMeta", breakdown);
   renderEnergyYearList();
 }
 

@@ -120,7 +120,7 @@ API Gateway request usage
 Some VPC/EC2 shared or network usage
 ```
 
-Where supported, the underlying resources should still carry the standard Storage Retschwil tags. The dashboard cost calculation uses a service-scope filter for these services so untaggable project usage remains visible.
+Where supported, the underlying resources should still carry the standard Storage Retschwil tags. The dashboard and annual report include only line items in the project account with the exact Project tag value `Storage-Retschwil` or its historical spelling `Storage Retschwil`. Untagged usage stays outside both totals, even for services used by this project.
 
 Recently verified/tagged supporting resources:
 
@@ -136,7 +136,7 @@ StorageRetschwil-Logs-PowerIoT
 
 The camera upload server uses `/usr/local/bin/sync-cam-storage.sh` and a root cron entry guarded by `flock`. The tracked source is in `infra/camera-upload/`. The sync deletes files older than ten minutes only after S3 synchronization succeeds.
 
-AWS IoT returned `Invalid resource type` for direct tagging of the `thing/ht3storageretschwil` and its certificate through the current tagging API. The IoT rule is tagged and IoT costs remain included through service-scope cost reporting.
+AWS IoT returned `Invalid resource type` for direct tagging of the `thing/ht3storageretschwil` and its certificate through the current tagging API. The IoT rule is tagged. Only IoT charges that AWS attributes to this project are counted.
 
 The regional tag audit on `2026-09-18` returned 47 resources with `Project=Storage-Retschwil`; all 47 contained `Name`, `Project`, `Storage-Retschwil`, `ManagedBy`, `Owner`, and `Description`.
 
