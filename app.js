@@ -39,6 +39,9 @@ let latestFloodState = {};
 let latestHt3Update = null;
 let latestPowerIotState = {};
 let latestDehumidifierState = {};
+let dehumidifierAutomationEnabled = null;
+let dehumidifierAutomationSaving = false;
+let dehumidifierAutomationGeneration = 0;
 let latestAuditCosts = {};
 let lastFocusRefreshAt = 0;
 let lastAuditRefreshAt = 0;
@@ -474,14 +477,23 @@ function renderPowerIotState(state = {}) {
 }
 
 async function loadPowerDevicesState() {
+  const automationGeneration = dehumidifierAutomationGeneration;
   try {
     const response = await apiFetch(`${API_BASE_URL}/power-iot?device=all`);
     if (!response.ok) throw new Error(`Power IoT API returned HTTP ${response.status}`);
     const states = await response.json();
+    if (!dehumidifierAutomationSaving && automationGeneration === dehumidifierAutomationGeneration) {
+      dehumidifierAutomationEnabled = typeof states.automationEnabled === "boolean" ? states.automationEnabled : null;
+      renderDehumidifierAutomationToggle();
+    }
     renderPowerIotState(states.power || {});
     renderDehumidifierState(states.dehumidifier || {});
   } catch (error) {
     console.error(error);
+    if (!dehumidifierAutomationSaving && automationGeneration === dehumidifierAutomationGeneration) {
+      dehumidifierAutomationEnabled = null;
+      renderDehumidifierAutomationToggle();
+    }
     renderPowerIotState({ cloudConnected: false });
     renderDehumidifierState({ cloudConnected: false });
   }
@@ -561,7 +573,7 @@ function renderDehumidifierState(state = {}) {
   const automationTag = document.getElementById("dehumidifierAutomationTag");
   if (automationTag) {
     const activeSince = state.automationActiveSince ? new Date(state.automationActiveSince) : null;
-    const showAutomationTag = state.automationActive === true &&
+    const showAutomationTag = dehumidifierAutomationEnabled === true && state.automationActive === true &&
       powerState === true &&
       activeSince &&
       !Number.isNaN(activeSince.getTime());
@@ -624,6 +636,49 @@ async function waitForDehumidifierPowerState(target) {
   dehumidifierTransition = null;
   renderDehumidifierState(latestDehumidifierState);
   showControlError("dehumidifierControlError", "Command sent, but the requested running state could not be confirmed. Check the device before trying again.");
+}
+
+function renderDehumidifierAutomationToggle() {
+  const button = document.getElementById("dehumidifierAutomationToggle");
+  if (!button) return;
+  const known = typeof dehumidifierAutomationEnabled === "boolean";
+  button.className = `automation-toggle ${known ? (dehumidifierAutomationEnabled ? "on" : "off") : "unknown"}`;
+  button.disabled = !known || dehumidifierAutomationSaving;
+  button.setAttribute("aria-pressed", String(dehumidifierAutomationEnabled === true));
+  const label = dehumidifierAutomationSaving ? "Saving dehumidifier automation" :
+    !known ? "Dehumidifier automation status unavailable" :
+      dehumidifierAutomationEnabled ? "Dehumidifier automation on — click to disable" :
+        "Dehumidifier automation off — click to enable";
+  button.title = label;
+  button.setAttribute("aria-label", label);
+}
+
+async function setDehumidifierAutomationEnabled(enabled) {
+  if (dehumidifierAutomationSaving || typeof dehumidifierAutomationEnabled !== "boolean") return;
+  dehumidifierAutomationGeneration++;
+  dehumidifierAutomationSaving = true;
+  renderDehumidifierAutomationToggle();
+  showControlError("dehumidifierAutomationError");
+  try {
+    const response = await apiFetch(`${API_BASE_URL}/power-iot?device=dehumidifier-automation`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ enabled })
+    });
+    if (!response.ok) throw new Error(`Automation setting failed (HTTP ${response.status}).`);
+    const setting = await response.json();
+    if (setting.enabled !== enabled) throw new Error("The server did not confirm the automation setting.");
+    dehumidifierAutomationEnabled = setting.enabled;
+  } catch (error) {
+    dehumidifierAutomationEnabled = null;
+    showControlError("dehumidifierAutomationError", error.message || "Automation setting could not be saved.");
+  } finally {
+    dehumidifierAutomationSaving = false;
+    dehumidifierAutomationGeneration++;
+    renderDehumidifierAutomationToggle();
+    renderDehumidifierState(latestDehumidifierState);
+    await loadPowerDevicesState();
+  }
 }
 
 function bindDehumidifierControl() {
@@ -1938,6 +1993,11 @@ function registerEventListeners() {
   bindToggleHeader(document.getElementById("auditCostsHeader"), () => toggleSection(document.getElementById("auditCostsHeader")));
   bindPowerIotControl();
   bindDehumidifierControl();
+  document.getElementById("dehumidifierAutomationToggle")?.addEventListener("click", () => {
+    if (typeof dehumidifierAutomationEnabled === "boolean") {
+      setDehumidifierAutomationEnabled(!dehumidifierAutomationEnabled);
+    }
+  });
   bindThresholdSliderPointer("humidity");
   bindThresholdSliderPointer("temp");
   document.getElementById("rangeModeSelect").addEventListener("change", handleRangeModeChange);
