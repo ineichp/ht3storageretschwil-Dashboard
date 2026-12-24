@@ -1,6 +1,5 @@
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import {
-  DeleteCommand,
   DynamoDBDocumentClient,
   GetCommand,
   PutCommand
@@ -91,6 +90,10 @@ function sleep(milliseconds) {
 function isFreshState(state, maxAgeSeconds = SHELLY_STATUS_CACHE_SECONDS) {
   const updatedAt = Date.parse(state?.updatedAt || "");
   return Number.isFinite(updatedAt) && Date.now() - updatedAt < maxAgeSeconds * 1000;
+}
+
+function staleState(state, reason = "Cloud status not refreshed") {
+  return { ...state, cloudConnected: false, statusStale: true, statusError: reason };
 }
 
 function resolveTarget(value) {
@@ -321,7 +324,8 @@ async function shellyCloudV2Request(path, body, options = {}) {
     if (response.ok && payload.isok !== false) return payload;
 
     const errors = Array.isArray(payload.errors) ? payload.errors.join(", ") : payload.errors;
-    const message = errors || payload.error || payload.message || `Shelly Cloud HTTP ${response.status}`;
+    const detail = errors || payload.error || payload.message;
+    const message = `Shelly Cloud HTTP ${response.status}${typeof detail === "string" && detail !== "[object Object]" ? `: ${detail.slice(0, 200)}` : ""}`;
     const rateLimited = response.status === 429 || /TOO_MANY_REQUESTS/i.test(String(message));
     if (!rateLimited || attempt >= retryDelays.length) {
       const error = new Error(message);
@@ -417,9 +421,15 @@ async function acquireStatusRefreshLock() {
 async function releaseStatusRefreshLock(ownerToken) {
   if (!ownerToken) return;
   try {
-    await ddb.send(new DeleteCommand({
+    // The role already grants PutItem. Expire only the lock owned by this invocation.
+    await ddb.send(new PutCommand({
       TableName: CONFIG_TABLE,
-      Key: { configKey: SHELLY_STATUS_LOCK_KEY },
+      Item: {
+        configKey: SHELLY_STATUS_LOCK_KEY,
+        ownerToken,
+        lockUntilEpochMs: 0,
+        updatedAt: new Date().toISOString()
+      },
       ConditionExpression: "ownerToken = :ownerToken",
       ExpressionAttributeValues: { ":ownerToken": ownerToken }
     }));
@@ -436,18 +446,19 @@ async function getPowerState(target = DEVICE_TARGETS.power) {
 
   if (hasShellyCloudConfig(target)) {
     const ownerToken = await acquireStatusRefreshLock();
-    if (!ownerToken) return stored;
+    if (!ownerToken) return staleState(stored);
     try {
       const key = target === DEVICE_TARGETS.power ? "power" : "dehumidifier";
       return (await getShellyCloudStates([target]))[key];
     } catch (error) {
       console.warn("Shelly Cloud status failed, falling back to DynamoDB:", error.message);
+      return staleState(stored, error.statusCode === 401 ? "Shelly Cloud authorization failed" : "Cloud status unavailable");
     } finally {
       await releaseStatusRefreshLock(ownerToken);
     }
   }
 
-  return stored;
+  return staleState(stored, "Shelly Cloud not configured");
 }
 
 async function getAllPowerStates() {
@@ -460,18 +471,22 @@ async function getAllPowerStates() {
   }
 
   const ownerToken = await acquireStatusRefreshLock();
-  if (!ownerToken) return { power: storedPower, dehumidifier: storedDehumidifier };
+  if (!ownerToken) return {
+    power: isFreshState(storedPower) ? storedPower : staleState(storedPower),
+    dehumidifier: isFreshState(storedDehumidifier) ? storedDehumidifier : staleState(storedDehumidifier)
+  };
   try {
     const states = await getShellyCloudStates();
     return {
-      power: states.power || storedPower,
-      dehumidifier: states.dehumidifier || storedDehumidifier
+      power: states.power || staleState(storedPower, "Missing Cloud status"),
+      dehumidifier: states.dehumidifier || staleState(storedDehumidifier, "Missing Cloud status")
     };
   } catch (error) {
     console.warn("Shelly Cloud batch status failed, falling back to DynamoDB:", error.message);
+    const reason = error.statusCode === 401 ? "Shelly Cloud authorization failed" : "Cloud status unavailable";
     return {
-      power: storedPower,
-      dehumidifier: storedDehumidifier
+      power: staleState(storedPower, reason),
+      dehumidifier: staleState(storedDehumidifier, reason)
     };
   } finally {
     await releaseStatusRefreshLock(ownerToken);
@@ -632,7 +647,7 @@ async function handleApi(event) {
 }
 
 export const handler = async (event) => {
-  console.log("Incoming event:", JSON.stringify(event));
+  console.log("Incoming event:", event.requestContext?.http?.method || event.httpMethod || event.method || "IoT");
 
   try {
     if (event.requestContext?.http || event.httpMethod) {
@@ -645,3 +660,4 @@ export const handler = async (event) => {
     return json(500, { message: error.message || "Power IoT backend error." });
   }
 };
+
