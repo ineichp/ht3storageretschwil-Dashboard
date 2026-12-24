@@ -1,12 +1,12 @@
-const CACHE_NAME = "storage-retschwil-shell-v20261224-1";
+const CACHE_NAME = "storage-retschwil-shell-v20261224-2";
 const SHELL_ASSETS = [
   "/",
   "/index.html?v=20261222-4",
   "/privacy.html?v=20260726-1",
-  "/styles.css?v=20261224-1",
+  "/styles.css?v=20261224-2",
   "/auth.css?v=20260713-1",
   "/auth.js?v=20260713-1",
-  "/app.js?v=20261224-1",
+  "/app.js?v=20261224-2",
   "/qrcode-generator.js?v=20260622-4",
   "/manifest.json?v=20260714-5",
   "/icons/header-logo.png?v=20260714-5",
