@@ -196,3 +196,10 @@ test("humidity checker skips switching without calling power Lambda when automat
   assert.equal(result.skipped, true);
   assert.equal(result.reason, "automation disabled");
 });
+
+test("dashboard never interprets stale or disconnected power as a running state", () => {
+  const context = dashboardContext();
+  assert.equal(vm.runInContext("latestPowerIotState = {apower: 250, statusStale: true, updatedAt: new Date().toISOString()}; getDehumidifierPowerState()", context), null);
+  assert.equal(vm.runInContext("latestPowerIotState = {apower: 250, cloudConnected: false, updatedAt: new Date().toISOString()}; getDehumidifierPowerState()", context), null);
+  assert.equal(vm.runInContext("latestPowerIotState = {apower: 175, cloudConnected: true, updatedAt: new Date().toISOString()}; getDehumidifierPowerState()", context), true);
+});
