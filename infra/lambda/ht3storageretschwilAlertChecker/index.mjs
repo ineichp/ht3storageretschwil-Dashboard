@@ -158,6 +158,13 @@ async function controlDehumidifierByHumidity(humidity, thresholds) {
   const allStates = await invokePowerIot(lambdaPayload("GET", { device: "all" }));
   const powerState = allStates.power || allStates;
   const dehumidifierState = allStates.dehumidifier || {};
+  // A toggle must not be based on cached, stale wattage or an unavailable cloud device.
+  if (powerState.statusStale === true || dehumidifierState.statusStale === true ||
+      powerState.cloudConnected === false || dehumidifierState.cloudConnected === false ||
+      !Number.isFinite(Date.parse(powerState.updatedAt || "")) ||
+      Date.now() - Date.parse(powerState.updatedAt) > 60_000) {
+    return { skipped: true, reason: "fresh Shelly device state unavailable", humidity, targetHumidity, isRunning: null };
+  }
   const isRunning = dehumidifierPowerState(powerState);
   const automationActive = dehumidifierState.automationActive === true;
   const decision = getDehumidifierAutomationDecision({
@@ -584,3 +591,4 @@ export const handler = async (event) => {
     deviceNotifications
   };
 };
+
