@@ -19,6 +19,7 @@ const secretsManager = new SecretsManagerClient({});
 
 const CONFIG_TABLE = "storageretschwilconfig";
 const THRESHOLD_KEY = "thresholds";
+const DEHUMIDIFIER_AUTOMATION_SETTINGS_KEY = "dehumidifierAutomationSettings";
 const FLOOD_STATE_KEY = "floorFloodState";
 const DEVICE_NOTIFICATION_STATE_KEY = "deviceNotificationAlertState";
 const MEASUREMENT_NOTIFICATION_STATE_KEY = "measurementNotificationAlertState";
@@ -143,6 +144,17 @@ async function controlDehumidifierByHumidity(humidity, thresholds) {
   }
 
   const stopHumidity = targetHumidity - DEHUMIDIFIER_HYSTERESIS_PERCENT;
+  const setting = await ddb.send(new GetCommand({
+    TableName: CONFIG_TABLE,
+    Key: { configKey: DEHUMIDIFIER_AUTOMATION_SETTINGS_KEY },
+    ConsistentRead: true
+  }));
+  if (setting.Item && typeof setting.Item.enabled !== "boolean") {
+    throw new Error("Invalid dehumidifier automation setting.");
+  }
+  if (setting.Item?.enabled === false) {
+    return { skipped: true, reason: "automation disabled", humidity, targetHumidity, stopHumidity, automationActive: false };
+  }
   const allStates = await invokePowerIot(lambdaPayload("GET", { device: "all" }));
   const powerState = allStates.power || allStates;
   const dehumidifierState = allStates.dehumidifier || {};

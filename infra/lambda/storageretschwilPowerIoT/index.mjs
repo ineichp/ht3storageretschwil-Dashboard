@@ -24,6 +24,7 @@ const POWER_AUTO_ON_DELAY_SECONDS = Number(process.env.POWER_AUTO_ON_DELAY_SECON
 const SHELLY_STATUS_CACHE_SECONDS = Number(process.env.SHELLY_STATUS_CACHE_SECONDS || 15);
 const SHELLY_STATUS_LOCK_KEY = process.env.SHELLY_STATUS_LOCK_KEY || "shellyCloudStatusRefreshLock";
 const SHELLY_COMMAND_RETRY_DELAYS_MS = [1500, 3000];
+const DEHUMIDIFIER_AUTOMATION_SETTINGS_KEY = "dehumidifierAutomationSettings";
 
 const DEVICE_TARGETS = {
   power: {
@@ -570,14 +571,45 @@ async function parseApiBody(event) {
   return JSON.parse(text);
 }
 
+async function readDehumidifierAutomationSetting() {
+  const result = await ddb.send(new GetCommand({
+    TableName: CONFIG_TABLE,
+    Key: { configKey: DEHUMIDIFIER_AUTOMATION_SETTINGS_KEY },
+    ConsistentRead: true
+  }));
+  if (!result.Item) return { enabled: true };
+  if (typeof result.Item.enabled !== "boolean") throw new Error("Invalid dehumidifier automation setting.");
+  return { enabled: result.Item.enabled };
+}
+
+async function writeDehumidifierAutomationSetting(enabled) {
+  await ddb.send(new PutCommand({
+    TableName: CONFIG_TABLE,
+    Item: { configKey: DEHUMIDIFIER_AUTOMATION_SETTINGS_KEY, enabled, updatedAt: new Date().toISOString() }
+  }));
+  return { enabled };
+}
+
 async function handleApi(event) {
   const method = event.requestContext?.http?.method || event.httpMethod;
   const query = event.queryStringParameters || {};
 
   if (method === "OPTIONS") return { statusCode: 204, headers: jsonHeaders };
+  const requestedDevice = String(query.device || query.deviceId || "").trim().toLowerCase();
+  if (requestedDevice === "dehumidifier-automation") {
+    if (method === "GET") return json(200, await readDehumidifierAutomationSetting());
+    if (method === "PUT") {
+      const body = await parseApiBody(event);
+      if (typeof body.enabled !== "boolean") return json(400, { message: "Body must include boolean enabled." });
+      return json(200, await writeDehumidifierAutomationSetting(body.enabled));
+    }
+    return json(405, { message: "Method not allowed." });
+  }
   if (method === "GET") {
-    const requestedDevice = String(query.device || query.deviceId || "").trim().toLowerCase();
-    if (requestedDevice === "all") return json(200, await getAllPowerStates());
+    if (requestedDevice === "all") {
+      const [states, setting] = await Promise.all([getAllPowerStates(), readDehumidifierAutomationSetting()]);
+      return json(200, { ...states, automationEnabled: setting.enabled });
+    }
     return json(200, await getPowerState(resolveTarget(requestedDevice)));
   }
 
@@ -586,6 +618,10 @@ async function handleApi(event) {
     const target = resolveTarget(body.device || body.deviceId || query.device || query.deviceId);
     const on = boolOrNull(pick(body.on, body.output, body.status));
     if (on === null) return json(400, { message: "Body must include boolean on/output/status." });
+    if (target === DEVICE_TARGETS.dehumidifier && body.automation === true) {
+      const setting = await readDehumidifierAutomationSetting();
+      if (!setting.enabled) return json(409, { message: "Dehumidifier automation is disabled." });
+    }
 
     return json(202, await publishSwitchCommand(on, target, {
       automation: body.automation === true

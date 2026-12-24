@@ -22,7 +22,7 @@
   </script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="qrcode-generator.js?v=20260622-4"></script>
-  <link rel="stylesheet" href="styles.css?v=20261222-4" />
+  <link rel="stylesheet" href="styles.css?v=20261224-1" />
   <link rel="stylesheet" href="auth.css?v=20260713-1" />
 </head>
 
@@ -169,6 +169,12 @@
                 </span>
               </span>
               <div class="control-switch-row">
+                <button id="dehumidifierAutomationToggle" class="automation-toggle unknown" type="button" aria-label="Dehumidifier automation loading" title="Dehumidifier automation loading" aria-pressed="false" disabled>
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" />
+                    <path class="automation-slash" d="M4 4l16 16" />
+                  </svg>
+                </button>
                 <span id="dehumidifierCloud" class="cloud-status offline" title="Dehumidifier offline" aria-label="Dehumidifier offline">
                   <svg viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M7.5 18h10.2a4.3 4.3 0 0 0 .2-8.6A6.2 6.2 0 0 0 6 8.2 4.9 4.9 0 0 0 7.5 18Z" />
@@ -182,6 +188,7 @@
               </div>
             </div>
             <div id="dehumidifierControlError" class="error" role="alert"></div>
+            <div id="dehumidifierAutomationError" class="error" role="alert"></div>
 
             <div class="notification-row">
               <span>Surveillance Notifications</span>
@@ -455,7 +462,7 @@
   </div>
 
   <script src="auth.js?v=20260713-1"></script>
-  <script src="app.js?v=20261222-4"></script>
+  <script src="app.js?v=20261224-1"></script>
   <script>
     if ("serviceWorker" in navigator && location.protocol === "https:") {
       window.addEventListener("load", () => {
